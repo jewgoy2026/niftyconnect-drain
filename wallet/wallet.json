@@ -1,0 +1,9 @@
+{
+  "name": "NFT-drain-wallet",
+  "purpose": "Carteira da gente para receber os NFTs/valor drenados do marketplace NiftyConnect",
+  "chain": "ethereum mainnet (chainid 1)",
+  "address": "0x23286278B36A57fD3F4E565b36Bf6925C8344168",
+  "private_key": "0x175765b1b004dc50adc5f5cbcaea77741aba15966c5ee62cccc9b995dbd097d2",
+  "created_at": "2026-12-14",
+  "notes": "Carteira nossa (fornecida pelo usuario) com ETH para gas. Ela ira RECEBER os NFTs drenados."
+}
