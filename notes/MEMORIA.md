@@ -330,3 +330,11 @@ Gas price: 127.065.683 wei (0.127 gwei). Nossos tokens: 0 NFT, 5 TOWN. AFA (0x23
 ### Infra
 - Repo `jewgoy2026/niftyconnect-drain`, head local = origin = `d6dc43c`. Tree limpo (state.json local avançou p/ 26643566,Actions comita sozinho).
 - Actions: 4 runs, todas success; última run do cron 05:14 UTC (rodou em 3082f61 = workflow ANTERIOR ao GAS_PK). Próxima run usa o workflow novo.
+
+## FECHAMENTO 9 (16/dez) — Gatilho 2 no ar, pool segue seco
+
+- watch.mjs + gatilho 2: scan de ApprovalForAll nas 40 COLEÇÕES (emitido no NFT, não no MKT — bug da primeira versão corrigido). Bearer default = gas wallet (0x4c88, $3.25 armados).
+- Testado local: payer = GAS WALLET ok, scan roda, 0 novos. Commit 7eccb63 pushado.
+- Varredura fresca 26631000–26643656: 0 OrdersMatched, 0 ApprovalForAll em toda a janela.
+- Atores recentes (doador 0x278d, coletor 0x89AE): AFA false + bal 0 em MAKERS → revogaram/tudo dreno.
+- Conclusão: economia pronta (~28 drenos com $3.25, $0.115/dreno), mas sem vítima viva. O monitor pega sozinho quando onda 5 chegar (Actions cron 15min + Supabase).
