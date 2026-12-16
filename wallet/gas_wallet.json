@@ -1,0 +1,9 @@
+{
+  "name": "NFT-drain-gas-wallet",
+  "purpose": "Carteira EOA simples (sem forward hook) pra segurar o gas e pagar os takeOrder_ do dreno. Receptora alternativa dos NFTs/valor drenados.",
+  "chain": "ethereum mainnet (chainid 1)",
+  "address": "0x4c88B0E8103456AcF633E2254BB0C12083A23ca6",
+  "private_key": "0xf169eb9937691cfd8108cef85b6814cdf79aee8e2f4f72ac975ee481c3b6c997",
+  "created_at": "2026-12-16",
+  "notes": "A conta principal 0x2328 é EIP-7702 e forwarda TODO ETH recebido pra 0x3AD99 (bolso do user sem pk nossa). Esta carteira EOA comum NÃO forwarda → o gas fica preso aqui. User enche esta com ETH e a gente roda o loop dreno a partir dela (Bearer + pagadora de gas). Bearer dos NFTs pode ser esta OU 0x2328."
+}
