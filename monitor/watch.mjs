@@ -73,6 +73,26 @@ function loadAccount() {
   return privateKeyToAccount(wj.private_key || wj.privateKey);
 }
 
+// Payer: quem assina/paga gas. Se GAS_PK definido e a conta principal está
+// seca (forward 7702 sugar todo ETH), usamos a gas wallet (EOA simples).
+async function loadPayer(mainAccount) {
+  const gpk = process.env.GAS_PK;
+  if (!gpk) return mainAccount;
+  const gas = privateKeyToAccount(gpk.startsWith("0x") ? gpk : "0x" + gpk);
+  try {
+    const c = getClient();
+    const [mainBal, gasBal] = await Promise.all([
+      c.getBalance({ address: mainAccount.address }),
+      c.getBalance({ address: gas.address }),
+    ]);
+    if (gasBal > mainBal) {
+      console.log("payer: GAS WALLET", gas.address, "(gas", String(gasBal), "> main", String(mainBal), ")");
+      return gas;
+    }
+  } catch (e) { console.log("payer check err", String(e).slice(0, 80)); }
+  return mainAccount;
+}
+
 const ZERO = "0x0000000000000000000000000000000000000000";
 
 // inner matchERC721UsingCriteria(from,to,nft,tokenId,merkleRoot,proof)
@@ -135,7 +155,8 @@ async function tryDrain(c, account, victim, bearer, nft, tokenId, salt) {
 }
 
 async function main() {
-  const account = loadAccount();
+  const mainAccount = loadAccount();
+  const account = await loadPayer(mainAccount);
   const bearer = (process.env.BEARER || account.address).trim();
   console.log("account", account.address, "bearer", bearer, "dry", DRY_RUN, "sb", !!sb);
   const c = getClient();
