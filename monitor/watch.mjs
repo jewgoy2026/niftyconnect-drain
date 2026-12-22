@@ -3,6 +3,10 @@
 //   1) OrdersMatched no marketplace MKT (ondas de dreno) — replay das ordens antigas.
 //   2) ApprovalForAll(owner -> MKT) — vítimas novas; auto-descobre os tokenIds
 //      varrendo Transfer da vítima e drena tudo que estiver com o MKT.
+//   3) ERC20 Approval (owner, spender=LEGACY_SPENDERS) — gêmeo Gate Web3 (19/dez):
+//      router deprecated sem revogar. Não drena sozinho (transferFrom precisa
+//      de um contrato vivo pro spender) — registra alvo + avisa no Supabase pra
+//      a próxima onda (replay/transferFrom). Gated por LEGACY_SPENDERS.
 // Pra cada alvo: re-executa o self-match com maker=taker=NOSSA wallet e
 // inner to=BEARER (nossa carteira, default = a gas wallet).
 // Estado: monitor/state.json (commitado pelo Actions) + Supabase (opcional).
@@ -21,6 +25,13 @@ const MKT = "0xaD7Ce050E176fDF23520330f0E7F342276b3c891";
 const ORDERS_MATCHED = "0x5e89bc5bf129d9595ae14697a763c17e6acd67579b9f1f4fa548f57ec762a057";
 const APPROVAL_FOR_ALL = "0x17307fbb39973e84ef880a5f8f65e099cf8eb2f7e9e03e4de4f26e1b0a8e0b4a";
 const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+const APPROVAL_ERC20 = "0x8c5be1e5ebec7d5a194dc0ba63e8e8a72b060d9cec8db750df9a3f39b1a463a";
+// Spenders deprecated / routers legados monitorados (Gate Web3 19/dez, etc).
+// Vazio por default — definir via LEGACY_SPENDERS="0x...,0x..." quando o
+// endereço do router deprecated for confirmado (publicações só disseram
+// "deprecated router contract", sem endereço).
+const LEGACY_SPENDERS = (process.env.LEGACY_SPENDERS || "")
+  .split(",").map((s) => s.trim().toLowerCase()).filter((s) => /^0x[0-9a-f]{40}$/.test(s));
 const STATE_FILE = path.join(__dirname, "state.json");
 const DRY_RUN = process.env.DRY_RUN === "1";
 
@@ -47,6 +58,13 @@ const ERC721_ABI = [
   { name: "isApprovedForAll", type: "function", stateMutability: "view",
     inputs: [{ name: "owner", type: "address" }, { name: "operator", type: "address" }],
     outputs: [{ type: "bool" }] },
+];
+const ERC20_ABI = [
+  { name: "balanceOf", type: "function", stateMutability: "view",
+    inputs: [{ name: "owner", type: "address" }], outputs: [{ type: "uint256" }] },
+  { name: "allowance", type: "function", stateMutability: "view",
+    inputs: [{ name: "owner", type: "address" }, { name: "spender", type: "address" }],
+    outputs: [{ type: "uint256" }] },
 ];
 const TRANSFER_TOPIC = TRANSFER; // ERC721 Transfer(owner, from, to) / (from, to, indexed token)
 
@@ -214,6 +232,46 @@ async function main() {
     } catch (e) { console.log("getLogs err", start, end, String(e).slice(0, 90)); }
   }
   console.log(`OrdersMatched novos: ${matches.length}`);
+
+  // ---- Gatilho 3: ERC20 Approval -> spender deprecated (Gate Web3 19/dez) ----
+  // Só registra alvos (owner, token, spender, value) e confirma allowance vivo.
+  // Dreno real exige um spender ainda vivo; por isso é alerta + próximo passo.
+  let erc20Approvals = 0;
+  if (LEGACY_SPENDERS.length) {
+    for (let start = from; start <= to; start += 100) {
+      const end = Math.min(start + 99, to);
+      for (const spender of LEGACY_SPENDERS) {
+        try {
+          const logs = await c.getLogs({
+            fromBlock: BigInt(start), toBlock: BigInt(end),
+            topics: [APPROVAL_ERC20, null, "0x000000000000000000000000" + spender.slice(2)],
+          });
+          for (const l of logs) {
+            const owner = "0x" + l.topics[1].slice(26);
+            if (owner.toLowerCase() === account.address.toLowerCase()) continue;
+            erc20Approvals++;
+            const value = l.data ? BigInt(l.data) : 0n;
+            if (value === 0n) continue; // revogação
+            let bal = 0n, allow = 0n;
+            try {
+              [bal, allow] = await Promise.all([
+                c.readContract({ address: l.address, abi: ERC20_ABI, functionName: "balanceOf", args: [owner] }),
+                c.readContract({ address: l.address, abi: ERC20_ABI, functionName: "allowance", args: [owner, spender] }),
+              ]);
+            } catch { /* token sem ABI completa */ }
+            console.log("ERC20 alvo", owner.slice(0, 10), "token", l.address.slice(0, 10), "spender", spender.slice(0, 10), "value", String(value), "bal", String(bal), "allow", String(allow));
+            if (bal > 0n && allow > 0n && sb) {
+              await sb.from("drain_hits").insert({
+                block_num: Number(l.blockNumber), tx_hash: l.transactionHash, victim: owner, bearer,
+                nft_contract: l.address, token_id: "erc20:" + spender,
+              }).then(({ error }) => { if (error) console.log("sb erc20 insert err", error.message); });
+            }
+          }
+        } catch (e) { console.log("erc20 approval err", spender.slice(0, 8), String(e).slice(0, 80)); }
+      }
+    }
+  }
+  console.log(`Approval ERC20 novos (legacy spenders): ${erc20Approvals}`);
 
   const seen = new Set();
   let drainedNow = 0;
