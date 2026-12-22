@@ -352,3 +352,9 @@ Gas price: 127.065.683 wei (0.127 gwei). Nossos tokens: 0 NFT, 5 TOWN. AFA (0x23
 - Veredicto: só o padrão approval-esquecida (Gate) é igualzinho ao NiftyConnect e cabe na nossa infra; os outros precisam de chave/admin, pool morto ou matemática fina — não com $0 na carteira.
 - watch.mjs: gatilho 3 ERC20 Approval (owner, spender=LEGACY_SPENDERS) — registra alvo + confirma allowance vivo no Supabase. Gate NÃO publicou endereço do router deprecated → LEGACY_SPENDERS vazio por default; ligar quando confirmar.
 - Estado (head 26685451): gas 0x4c88 = 0 ETH, principal 0x2328 = 0, drain_hits = 0. Bloqueio segue: recarga $2-3 na gas wallet pra rota B.
+
+## FECHAMENTO 12 (22/dez, rodada 3) — Sem novo vetor simples; trava é gas
+- Checagem fresca head 26685460: gas 0x4c88 = 0 ETH, principal 0x2328 = 0, drain_hits = [].
+- Novidades 21/dez: TAC $4.97M (single-voter, bridge fechada), Saros Solana $132k (token-rescue AMM — Solana, não ETH), SynFutures $610k Base, Kai Finance $448k Sui.
+- Nenhum vetor novo de approval simples na ETH — os simples (Gate $50k, NiftyConnect $12.9k) já foram; os grandes pedem chave/admin/validador/pool.
+- O goal está em espera real: recarga $2-3 na gas wallet destrava rota B; sem ela, watcher Actions segue sozinho.
